@@ -107,6 +107,7 @@
                 <div class="num-field"><label for="gClicks">Clicks</label><input type="text" inputmode="numeric" id="gClicks" placeholder="70"></div>
                 <div class="num-field"><label for="gImpr">Impressions</label><input type="text" inputmode="numeric" id="gImpr" placeholder="1.97K"></div>
                 <div class="num-field"><label for="gConv">Leads / conversions</label><input type="text" inputmode="numeric" id="gConv" placeholder="3"></div>
+                <div class="num-field"><label for="gCpc">Avg. CPC <span class="optional">(optional)</span></label><input type="text" inputmode="decimal" id="gCpc" placeholder="0.60"></div>
               </div>
               <details class="prev-box">
                 <summary>Add last period's numbers (optional, this is what unlocks the "up 33% vs last week" lines)</summary>
@@ -115,6 +116,7 @@
                   <div class="num-field"><label for="gpClicks">Clicks</label><input type="text" inputmode="numeric" id="gpClicks" placeholder="28"></div>
                   <div class="num-field"><label for="gpImpr">Impressions</label><input type="text" inputmode="numeric" id="gpImpr" placeholder="882"></div>
                   <div class="num-field"><label for="gpConv">Leads / conversions</label><input type="text" inputmode="numeric" id="gpConv" placeholder="0"></div>
+                  <div class="num-field"><label for="gpCpc">Avg. CPC <span class="optional">(optional)</span></label><input type="text" inputmode="decimal" id="gpCpc" placeholder="0.81"></div>
                 </div>
               </details>
             </div>
@@ -136,14 +138,16 @@
                 <div class="num-field"><label for="mClicks">Link clicks</label><input type="text" inputmode="numeric" id="mClicks" placeholder="71"></div>
                 <div class="num-field"><label for="mImpr">Impressions</label><input type="text" inputmode="numeric" id="mImpr" placeholder="3132"></div>
                 <div class="num-field"><label for="mConv">Website leads / results</label><input type="text" inputmode="numeric" id="mConv" placeholder="0"></div>
+                <div class="num-field"><label for="mCpc">CPC <span class="optional">(optional)</span></label><input type="text" inputmode="decimal" id="mCpc" placeholder="0.23"></div>
               </div>
               <details class="prev-box">
                 <summary>Add last period's numbers (optional, this is what unlocks the "up 33% vs last week" lines)</summary>
                 <div class="num-grid">
-                  <div class="num-field"><label for="mpSpend">Amount spent</label><input type="text" inputmode="decimal" id="mpSpend" placeholder="39.60"></div>
+                  <div class="num-field"><label for="mpSpend">Amount spent</label><input type="text" inputmode="decimal" id="mpSpend" placeholder="33.60"></div>
                   <div class="num-field"><label for="mpClicks">Link clicks</label><input type="text" inputmode="numeric" id="mpClicks" placeholder="64"></div>
-                  <div class="num-field"><label for="mpImpr">Impressions</label><input type="text" inputmode="numeric" id="mpImpr" placeholder="2870"></div>
+                  <div class="num-field"><label for="mpImpr">Impressions</label><input type="text" inputmode="numeric" id="mpImpr" placeholder="3211"></div>
                   <div class="num-field"><label for="mpConv">Website leads / results</label><input type="text" inputmode="numeric" id="mpConv" placeholder="0"></div>
+                  <div class="num-field"><label for="mpCpc">CPC <span class="optional">(optional)</span></label><input type="text" inputmode="decimal" id="mpCpc" placeholder="0.22"></div>
                 </div>
               </details>
             </div>
@@ -238,6 +242,8 @@
         </div>
       </div>
 
+      <p class="writer-note" id="writerNote" hidden></p>
+
       <div class="stats-strip" id="statsStrip" hidden></div>
 
       <div class="output-body">
@@ -246,7 +252,7 @@
           <p>Type your numbers in and hit <strong>Generate</strong>.<br>
              Your report appears here, written in your voice, ready to edit and send.</p>
         </div>
-        <textarea id="outputText" class="output-text" hidden spellcheck="false"></textarea>
+        <div id="outputText" class="output-text" hidden contenteditable="true" spellcheck="false"></div>
       </div>
       <p class="char-count" id="charCount" hidden></p>
     </section>

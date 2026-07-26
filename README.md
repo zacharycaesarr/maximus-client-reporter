@@ -107,6 +107,33 @@ so you can try it before pulling real client data.
 **Write it again** produces a completely fresh version from the same numbers,
 worded differently. Useful when a sentence does not sound quite like you.
 
+### "It sounds the same every time"
+
+Look at the line just above the report. It always tells you which writer produced
+what you are reading.
+
+- **Written fresh by Gemini** means the AI wrote it. Every press of Generate or
+  Write it again gives you genuinely different wording.
+- **Written by the built in backup writer** means there is no API key saved in
+  that browser, so you are getting fixed template sentences that will sound
+  similar every time. Open Settings, paste your key, hit **Save key**.
+
+The badge in the top right says the same thing at a glance: "AI writing on"
+versus "Backup writer".
+
+### Formatting and pasting
+
+Section titles come out bold with a colon, bullets sit indented underneath, and
+a few genuinely good numbers get lightly bolded. Emails keep the bullets stacked
+tight, texts keep them spaced out for phone reading.
+
+The **Copy** button copies both a formatted version and a plain version at once.
+Gmail and Outlook take the formatted one so the bold survives the paste. Messages
+apps take the plain one and get clean text with no stray symbols.
+
+You can edit the report directly in the box before copying, including making
+things bold with Ctrl+B.
+
 ---
 
 ## How the brain works, in plain English

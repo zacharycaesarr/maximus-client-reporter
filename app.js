@@ -41,6 +41,7 @@ const copyBtn = el("copyBtn");
 const regenBtn = el("regenBtn");
 const statsStrip = el("statsStrip");
 const charCount = el("charCount");
+const writerNote = el("writerNote");
 const apiKeyInput = el("apiKey");
 const saveKeyBtn = el("saveKeyBtn");
 const clearKeyBtn = el("clearKeyBtn");
@@ -393,15 +394,17 @@ function shapeTotals(o, days) {
   const conversions = o.conversions || 0;
   return {
     spend, clicks, impressions, conversions,
-    ctr: impressions > 0 ? (clicks / impressions) * 100 : 0,
-    cpc: clicks > 0 ? spend / clicks : 0,
+    ctr: impressions > 0 && clicks > 0 ? (clicks / impressions) * 100 : 0,
+    /* If you typed a CPC in, that wins. Meta reports cost per LINK click while
+       we only know link clicks, so its own figure is the trustworthy one. */
+    cpc: o.cpc != null ? o.cpc : (clicks > 0 ? spend / clicks : 0),
     cpl: conversions > 0 ? spend / conversions : 0,
     days,
   };
 }
 
 function statsFromTypedNumbers(cur, prev, rangeDays) {
-  const anyPrev = ["spend", "clicks", "impressions", "conversions"]
+  const anyPrev = ["spend", "clicks", "impressions", "conversions", "cpc"]
     .some((k) => prev[k] != null);
 
   const missing = [];
@@ -429,12 +432,14 @@ function readPlatformBlock(prefix, rangeDays) {
     clicks: grab(prefix + "Clicks"),
     impressions: grab(prefix + "Impr"),
     conversions: grab(prefix + "Conv"),
+    cpc: grab(prefix + "Cpc"),
   };
   const prev = {
     spend: grab(prefix + "pSpend"),
     clicks: grab(prefix + "pClicks"),
     impressions: grab(prefix + "pImpr"),
     conversions: grab(prefix + "pConv"),
+    cpc: grab(prefix + "pCpc"),
   };
   const empty = Object.values(cur).every((v) => v == null);
   return empty ? null : statsFromTypedNumbers(cur, prev, rangeDays);
@@ -478,11 +483,57 @@ function scrubDashes(text) {
     .replace(/\s+,/g, ",")                    // no space before a comma
     .replace(/[‘’]/g, "'")          // curly quotes to straight
     .replace(/[“”]/g, '"')
-    .replace(/^\s*[*#]+\s*/gm, "")            // strip stray markdown headers
-    .replace(/\*\*/g, "")                     // strip bold markers
+    .replace(/^\s*\*\s+/gm, "- ")             // stray asterisk bullets become dashes
     .replace(/\n{3,}/g, "\n\n")
     .replace(/\n\n(Zachary\.?)\s*$/i, "\n$1") // keep "Best," and "Zachary" together
     .trim();
+}
+
+/* ------------------------------------------------------------
+   TURNING THE WRITING INTO FORMATTED TEXT
+
+   Both writers produce plain text using three simple markers:
+     ## Google Ads:     a section heading
+     - some bullet      a bullet point
+     **$0.19**          the only thing that gets bolded
+
+   This turns those into real formatting, so the section titles come
+   out bold, the bullets sit indented underneath, and pasting into
+   Gmail keeps all of it. Email spacing is tight (bullets stacked
+   right under each other) while text messages stay airy, because
+   that reads better on a phone.
+   ------------------------------------------------------------ */
+function renderHtml(text, isEmail) {
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+
+  const listClass = isEmail ? "tight" : "loose";
+  let html = "", inList = false;
+  const closeList = () => { if (inList) { html += "</ul>"; inList = false; } };
+
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    /* A blank line between two bullets must NOT split them into two
+       separate lists, otherwise the spacing goes haywire on paste.
+       Only a real non-bullet line ends a list. */
+    if (!line) continue;
+
+    if (/^-\s+/.test(line)) {
+      if (!inList) { html += '<ul class="' + listClass + '">'; inList = true; }
+      html += "<li>" + inline(line.replace(/^-\s+/, "")) + "</li>";
+      continue;
+    }
+
+    closeList();
+    if (/^#{1,4}\s+/.test(line)) {
+      const title = line.replace(/^#{1,4}\s+/, "").replace(/\*\*/g, "");
+      html += '<p class="sec-head"><strong>' + esc(title) + "</strong></p>";
+    } else {
+      html += "<p>" + inline(line) + "</p>";
+    }
+  }
+  closeList();
+  return html;
 }
 
 /* ------------------------------------------------------------
@@ -552,7 +603,11 @@ ABSOLUTE RULES, IN ORDER OF IMPORTANCE:
 2. Never invent, guess or estimate a number. Use ONLY the numbers in the DATA blocks. If a metric is missing or listed as not available, either say so honestly or leave it out entirely. Never state a percentage that is not in a DATA block.
 3. Never use these words: leverage, synergy, utilize, robust, delve, landscape, testament, elevate, unlock, game changer, seamless, cutting edge, in today's world.
 4. Never open with "I hope this email finds you well" or similar filler.
-5. Do not use markdown formatting. No asterisks, no hash symbols, no bold markers. Plain text only, using "- " for bullets.
+5. FORMATTING. Use exactly these three markers and nothing else:
+   - Section headings go on their own line as "## Google Ads:" (two hashes, the name, then a colon). Every section heading ends with a colon.
+   - Bullets start with "- " at the start of the line.
+   - Bold is **like this**, and it is RATIONED. Bold at most 3 short fragments in the entire message, and only the genuinely good news, for example **down to $0.19** or **up 44%**. Bold the few words carrying the good number, never a whole sentence, never a heading, never bad news. If nothing is clearly good, bold nothing at all.
+   Do not use any other markdown. No tables, no numbered lists, no italics, no code marks.
 
 HOW ZACHARY WRITES. Study these real messages he has sent:
 
@@ -689,7 +744,7 @@ function buildUserPrompt(sections, opts) {
   }
 
   if (multi) {
-    out += "\nGive each platform its own plain heading line and its own bullets, the way Zachary does in the real email above. Do not merge the two platforms' numbers together, and never add them up into a combined total.\n";
+    out += "\nGive each platform its own \"## Name:\" heading and its own bullets, the way Zachary does in the real email above. Do not merge the two platforms' numbers together, and never add them up into a combined total.\n";
   }
 
   if (web.length) {
@@ -706,18 +761,21 @@ function buildUserPrompt(sections, opts) {
 
   out += "\nFORMAT:\n";
   if (isEmail) {
-    out += "Start with a greeting line to " + (opts.clientName || "the client") + ". Then a short intro sentence or two setting up how the period went. Then each platform as its own headed section with dash bullets, each bullet explained in plain English. ";
-    out += web.length ? "Then a short website updates section. " : "";
-    out += steps.length ? "Then a 'What I'm Tweaking' style section for what is coming next. " : "";
+    out += "Start with a greeting line to " + (opts.clientName || "the client") + ". Then a short intro sentence or two setting up how the period went. Then each platform as its own \"## Name:\" heading with dash bullets underneath, each bullet explained in plain English. ";
+    out += web.length ? "Then a \"## Website Updates:\" section. " : "";
+    out += steps.length ? "Then a \"## What I'm Tweaking:\" section for what is coming next. " : "";
     out += "Then a closing reassurance line, then 'Best,' on its own line and 'Zachary' on the line after.\n";
     out += "Length: roughly " + (multi ? "220 to 350" : "150 to 250") + " words.\n";
+    out += "Do not use emojis in an email.\n";
   } else {
-    out += "Casual opener like his real texts. Then dash bullets, shorter and punchier than the email version. Then a warm one line sign off.\n";
+    out += "Casual opener like his real texts. Then a \"## Name:\" heading per platform with dash bullets underneath, shorter and punchier than the email version. Then a warm one line sign off.\n";
     out += "Length: roughly " + (multi ? "130 to 220" : "90 to 160") + " words. Keep it tight, this is a text message.\n";
     out += opts.useEmojis
-      ? "You may use one or two light emojis total, but only where genuinely warranted by good news.\n"
+      ? "EMOJIS: this is a text, so put one or two in. Land them at the END of the bullet carrying the best news, the way he uses 👍 and 🎯 in his real texts. One or two in the whole message, never more, and never on bad news. If literally every number is bad, use none.\n"
       : "Do not use any emojis.\n";
   }
+  out += "\nThis is report number " + (opts.attempt || 1) + " of this period's data. ";
+  out += "Word it fresh. Do not reuse the sentence shapes from any previous attempt, vary which number you open with and how you phrase each explanation, while keeping every figure identical.\n";
   out += "\nOutput ONLY the message itself, ready to paste and send. No subject line, no preamble, no explanation of what you wrote. And remember rule 1: absolutely no em dashes or en dashes.";
   return out;
 }
@@ -797,22 +855,33 @@ function buildBullets(stats) {
   if (!gone("impressions") && c.impressions > 0) {
     const ctrDelta = p ? pctChange(c.ctr, p.ctr) : null;
     if (ctrDelta != null && ctrDelta > 15) {
-      lines.push(pick([
-        "CTR jumped to " + pct1(c.ctr) + ", a big increase from " + prevPeriod + "'s " + pct1(p.ctr) + ".",
-        "Our click-through rate climbed to " + pct1(c.ctr) + ", up from " + pct1(p.ctr) + " " + prevPeriod + ". People are responding to the ads.",
-      ]));
+      lines.push({ text: pick([
+        "CTR jumped to **" + pct1(c.ctr) + "**, a big increase from " + prevPeriod + "'s " + pct1(p.ctr) + ".",
+        "Our click-through rate climbed to **" + pct1(c.ctr) + "**, up from " + pct1(p.ctr) + " " + prevPeriod + ". People are responding to the ads.",
+        "CTR (the share of people who see the ad and actually click) is **up to " + pct1(c.ctr) + "** from " + pct1(p.ctr) + ". That's the creative doing its job.",
+      ]), emoji: "🎯" });
     } else if (ctrDelta != null && ctrDelta < -15) {
-      lines.push("CTR dipped to " + pct1(c.ctr) + " from " + pct1(p.ctr) + " " + prevPeriod + ". I'm keeping an eye on it, this usually evens out as the algorithm re-learns.");
+      lines.push(pick([
+        "CTR dipped to " + pct1(c.ctr) + " from " + pct1(p.ctr) + " " + prevPeriod + ". I'm keeping an eye on it, this usually evens out as the algorithm re-learns.",
+        "Click-through rate came down to " + pct1(c.ctr) + " (was " + pct1(p.ctr) + "). Not alarming on its own, but I'm watching it.",
+      ]));
     } else if (c.clicks > 0) {
-      lines.push("Click-through rate is sitting at " + pct1(c.ctr) + " for the " + period + ".");
+      lines.push(pick([
+        "Click-through rate is sitting at " + pct1(c.ctr) + " for the " + period + ".",
+        "CTR is holding steady around " + pct1(c.ctr) + " this " + period + ".",
+      ]));
     }
 
     const impDelta = p ? pctChange(c.impressions, p.impressions) : null;
     const clickDelta = p ? pctChange(c.clicks, p.clicks) : null;
     if (impDelta != null && impDelta < -10 && clickDelta != null && clickDelta > 0) {
-      lines.push("Impressions dropped to " + whole(c.impressions) + " (from " + whole(p.impressions) + "), but clicks increased to " + whole(c.clicks) + ". The algorithm is weeding out window shoppers and finding higher intent traffic.");
+      lines.push("Impressions dropped to " + whole(c.impressions) + " (from " + whole(p.impressions) + "), but clicks increased to **" + whole(c.clicks) + "**. The algorithm is weeding out window shoppers and finding higher intent traffic.");
     } else {
-      lines.push("The ads were seen " + whole(c.impressions) + " times this " + period + ", bringing in " + whole(c.clicks) + " clicks.");
+      lines.push(pick([
+        "The ads were seen " + whole(c.impressions) + " times this " + period + ", bringing in " + whole(c.clicks) + " clicks.",
+        "We put the ads in front of people " + whole(c.impressions) + " times this " + period + " and pulled " + whole(c.clicks) + " clicks out of it.",
+        whole(c.impressions) + " impressions this " + period + " turning into " + whole(c.clicks) + " clicks.",
+      ]));
     }
   } else if (!gone("clicks") && c.clicks > 0) {
     lines.push("We brought in " + whole(c.clicks) + " clicks over the " + period + ".");
@@ -827,7 +896,10 @@ function buildBullets(stats) {
     } else if (spendDelta != null && spendDelta > 0) {
       lines.push("Our spend increased slightly this " + period + " (" + Math.round(spendDelta) + "%) at " + money(c.spend) + ", which is usually competitors raising their bids. We keep pace so we don't lose ground.");
     } else if (spendDelta != null) {
-      lines.push("Our overall spend went down (good) to " + money(c.spend) + ", around " + Math.abs(Math.round(spendDelta)) + "% less than " + prevPeriod + ".");
+      lines.push(pick([
+        "Our overall spend went down (good) to " + money(c.spend) + ", around **" + Math.abs(Math.round(spendDelta)) + "% less** than " + prevPeriod + ".",
+        "Spend came down to " + money(c.spend) + " this " + period + ", about **" + Math.abs(Math.round(spendDelta)) + "% cheaper** than " + prevPeriod + " for the same work.",
+      ]));
     } else {
       lines.push("Total spend for the " + period + " was " + money(c.spend) + ".");
     }
@@ -839,9 +911,9 @@ function buildBullets(stats) {
       if (p && p.conversions === 0) {
         lines.push({ text: "We landed " + whole(c.conversions) + " lead" + (c.conversions === 1 ? "" : "s") + " this " + period + ", up from zero " + prevPeriod + ". That's the turn we were waiting for.", emoji: "🎯" });
       } else if (convDelta != null && convDelta >= 90) {
-        lines.push({ text: "Our conversions " + (convDelta <= 110 ? "doubled" : "jumped " + Math.round(convDelta) + "%") + " compared to " + prevPeriod + ", " + whole(c.conversions) + " total. Awesome!", emoji: "🎯" });
+        lines.push({ text: "Our conversions **" + (convDelta <= 110 ? "doubled" : "jumped " + Math.round(convDelta) + "%") + "** compared to " + prevPeriod + ", " + whole(c.conversions) + " total. Awesome!", emoji: "🎯" });
       } else if (convDelta != null && convDelta > 0) {
-        lines.push({ text: "Conversions are up " + Math.round(convDelta) + "% over " + prevPeriod + ", " + whole(c.conversions) + " total for the " + period + ". That's a really good sign.", emoji: "👍" });
+        lines.push({ text: "Conversions are **up " + Math.round(convDelta) + "%** over " + prevPeriod + ", " + whole(c.conversions) + " total for the " + period + ". That's a really good sign.", emoji: "👍" });
       } else if (convDelta != null && convDelta < 0) {
         lines.push("Our leads did go down this " + period + " (" + whole(c.conversions) + " total), but some pullback is normal after a strong stretch. The longer trend is what matters.");
       } else {
@@ -851,7 +923,7 @@ function buildBullets(stats) {
       if (c.cpl > 0) {
         const cplDelta = p && p.cpl > 0 ? pctChange(c.cpl, p.cpl) : null;
         if (cplDelta != null && cplDelta < -10) {
-          lines.push("There's a significant drop in lead cost. It's " + money(c.cpl) + " compared to " + money(p.cpl) + " " + prevPeriod + ", that equals around a " + Math.abs(Math.round(cplDelta)) + "% reduction.");
+          lines.push({ text: "There's a significant drop in lead cost. It's **" + money(c.cpl) + "** compared to " + money(p.cpl) + " " + prevPeriod + ", that equals around a **" + Math.abs(Math.round(cplDelta)) + "% reduction**.", emoji: "👍" });
         } else if (cplDelta != null && cplDelta > 10) {
           lines.push("Cost per lead came in at " + money(c.cpl) + ", up from " + money(p.cpl) + ". I'm making adjustments to bring that back down.");
         } else {
@@ -863,10 +935,20 @@ function buildBullets(stats) {
     }
   }
 
-  if (c.cpc > 0 && p && p.cpc > 0) {
-    const cpcDelta = pctChange(c.cpc, p.cpc);
-    if (cpcDelta < -15) {
-      lines.push("Our cost per click has also gotten tons better, " + money(c.cpc) + " now, a decrease of " + Math.abs(Math.round(cpcDelta)) + "%.");
+  if (c.cpc > 0) {
+    const cpcDelta = p && p.cpc > 0 ? pctChange(c.cpc, p.cpc) : null;
+    if (cpcDelta != null && cpcDelta < -10) {
+      lines.push({ text: pick([
+        "Our cost per click has also gotten tons better, **" + money(c.cpc) + "** now, a decrease of **" + Math.abs(Math.round(cpcDelta)) + "%**.",
+        "CPC (what we pay for each click) dropped to **" + money(c.cpc) + "** from " + money(p.cpc) + ". We're buying the same traffic cheaper.",
+      ]), emoji: "👍" });
+    } else if (cpcDelta != null && cpcDelta > 10) {
+      lines.push("Cost per click crept up to " + money(c.cpc) + " from " + money(p.cpc) + " " + prevPeriod + ", which is the auction getting more competitive. I'm watching the bids on it.");
+    } else {
+      lines.push(pick([
+        "Each click is running us about " + money(c.cpc) + " right now.",
+        "CPC (what we pay per click) is sitting at " + money(c.cpc) + " for the " + period + ".",
+      ]));
     }
   }
   return lines;
@@ -881,35 +963,60 @@ function generateWithTemplates(sections, opts) {
   const steps = listOf(opts.nextSteps);
   const web = listOf(opts.websiteChanges);
 
+  /* Emails stack the bullets tight, texts leave them airy. That is
+     purely how each one reads best once it lands. */
+  const gap = isEmail ? "\n" : "\n\n";
+
+  /* Emojis are a text message thing only, and we only ever place one,
+     on whichever bullet carries the best news. */
+  let emojiLeft = !isEmail && opts.useEmojis ? 1 : 0;
+
   const renderSection = (sec) =>
-    sec.label + "\n\n" + buildBullets(sec.stats).map((l) => {
+    "## " + sec.label + ":\n" + buildBullets(sec.stats).map((l) => {
       if (typeof l === "string") return "- " + l;
-      return "- " + l.text + (!isEmail && opts.useEmojis && l.emoji ? " " + l.emoji : "");
-    }).join("\n\n");
+      const useEmoji = emojiLeft > 0 && l.emoji;
+      if (useEmoji) emojiLeft--;
+      return "- " + l.text + (useEmoji ? " " + l.emoji : "");
+    }).join(gap);
 
   const body = sections.map(renderSection).join("\n\n");
   const anyLeads = sections.some((s) => s.stats.current.conversions > 0);
 
   if (isEmail) {
     const intro = anyLeads
-      ? "I got the data back for the " + period + " and there's some good movement here. Here's exactly where we stand:"
-      : "I got the data back for the " + period + ". The campaigns are getting more efficient, but I want to be straight with you about where we are:";
-    const webPart = web.length ? "\n\nWebsite Updates\n\n" + web.map((s) => "- " + s).join("\n\n") : "";
-    const nextPart = steps.length ? "\n\nWhat I'm Tweaking\n\n" + steps.map((s) => "- " + s).join("\n\n") : "";
+      ? pick([
+          "I got the data back for the " + period + " and there's some good movement here. Here's exactly where we stand:",
+          "Pulled the numbers for the " + period + ". A few things moved in the right direction, so here's the full picture:",
+        ])
+      : pick([
+          "I got the data back for the " + period + ". The campaigns are getting more efficient, but I want to be straight with you about where we are:",
+          "Got the " + period + " numbers back. Some of this is genuinely improving and some of it isn't there yet, so here it is straight:",
+        ]);
+    const webPart = web.length ? "\n\n## Website Updates:\n" + web.map((s) => "- " + s).join("\n") : "";
+    const nextPart = steps.length ? "\n\n## What I'm Tweaking:\n" + steps.map((s) => "- " + s).join("\n") : "";
     const extra = opts.extraNotes && opts.extraNotes.trim() ? "\n\n" + opts.extraNotes.trim() : "";
     return scrubDashes([
       "Hi " + (opts.clientName || "there") + ",", "", intro, "", body + webPart + nextPart + extra, "",
-      "Let me know with any questions, you know I'm always here.", "", "Best,", "Zachary",
+      pick([
+        "Let me know with any questions, you know I'm always here.",
+        "Any questions on this, just shout. I'm on it either way.",
+      ]), "", "Best,", "Zachary",
     ].join("\n"));
   }
 
-  const webPart = web.length ? "\n\nwebsite notes\n\n" + web.map((s) => "- " + s).join("\n") : "";
-  const nextPart = steps.length ? "\n\nnext up\n\n" + steps.map((s) => "- " + s).join("\n") : "";
+  const webPart = web.length ? "\n\n## Website Notes:\n" + web.map((s) => "- " + s).join(gap) : "";
+  const nextPart = steps.length ? "\n\n## Next Up:\n" + steps.map((s) => "- " + s).join(gap) : "";
   const extra = opts.extraNotes && opts.extraNotes.trim() ? "\n\n" + opts.extraNotes.trim() : "";
   return scrubDashes([
-    "Hey there, got some more patch notes for you this " + (opts.rangeDays === 7 ? "week" : "period") + " to see how things are going!",
+    pick([
+      "Hey there, got some more patch notes for you this " + (opts.rangeDays === 7 ? "week" : "period") + " to see how things are going!",
+      "Alright sir, here are the change notes for this past " + (opts.rangeDays === 7 ? "week" : "period") + "!",
+    ]),
     "", body + webPart + nextPart + extra, "",
-    "Great progress, hope you're doing well! Let me know as always with any questions!",
+    pick([
+      "Great progress, hope you're doing well! Let me know as always with any questions!",
+      "Good stretch overall, hope you doing well! Let me know with any questions as always!",
+    ]),
   ].join("\n"));
 }
 
@@ -1027,11 +1134,19 @@ function collectSections(rangeDays) {
 generateBtn.addEventListener("click", () => runReport(true));
 regenBtn.addEventListener("click", () => runReport(false));
 
+/* counts up every time you generate, so the AI knows this is a
+   re-write and deliberately words it differently */
+let attempt = 0;
+
 async function runReport(refresh) {
   genNote.hidden = true;
+
+  /* put the busy state on whichever button was actually clicked,
+     so "Write it again" visibly does something */
+  const btn = refresh ? generateBtn : regenBtn;
+  const originalLabel = btn.textContent;
   generateBtn.disabled = true;
   regenBtn.disabled = true;
-  const originalLabel = generateBtn.textContent;
 
   try {
     const rangeDays = parseInt(activeValue("rangeGroup"), 10);
@@ -1041,25 +1156,32 @@ async function runReport(refresh) {
     }
     renderStats(lastSections);
 
+    attempt++;
     const opts = {
       outputType: activeValue("outputGroup"),
       rangeDays,
+      attempt,
       clientName: el("clientName").value.trim(),
       websiteChanges: el("websiteChanges").value,
       nextSteps: el("nextSteps").value,
       extraNotes: el("extraNotes").value,
       useEmojis: el("useEmojis").checked,
     };
+    const isEmail = opts.outputType === "email";
 
     let report, usedAI = false;
     if (getKey()) {
-      generateBtn.textContent = "Writing your report...";
+      btn.textContent = refresh ? "Writing..." : "Rewriting...";
+      btn.classList.add("busy");
+      setWriterNote("Sending your numbers to Gemini (" + modelSelect.value + "). This takes a few seconds.", "busy");
+      /* let the browser actually paint that before we block on the network */
+      await new Promise((r) => setTimeout(r, 30));
       try {
         report = await generateWithGemini(lastSections, opts);
         usedAI = true;
       } catch (aiErr) {
         report = generateWithTemplates(lastSections, opts);
-        showGenNote(aiErr.message + " I used the backup writer instead, so this one is still ready to send.");
+        showGenNote(aiErr.message);
       }
     } else {
       report = generateWithTemplates(lastSections, opts);
@@ -1067,10 +1189,17 @@ async function runReport(refresh) {
 
     outputPlaceholder.hidden = true;
     outputText.hidden = false;
-    outputText.value = report;
+    outputText.innerHTML = renderHtml(report, isEmail);
+    outputText.classList.toggle("as-email", isEmail);
     copyBtn.hidden = false;
     regenBtn.hidden = false;
-    regenBtn.textContent = usedAI ? "Write it again" : "Reword it";
+
+    setWriterNote(
+      usedAI
+        ? "Written fresh by Gemini (" + modelSelect.value + "). Hit \"Write it again\" for a completely different wording of the same numbers."
+        : "Written by the built in backup writer, which uses fixed sentences and will sound similar every time. To get real AI writing, open Settings, paste your Gemini API key and hit Save key.",
+      usedAI ? "ok" : "warn"
+    );
     updateCharCount();
   } catch (err) {
     console.error("Report failed:", err);
@@ -1078,13 +1207,20 @@ async function runReport(refresh) {
   } finally {
     generateBtn.disabled = false;
     regenBtn.disabled = false;
-    generateBtn.textContent = originalLabel;
+    btn.classList.remove("busy");
+    btn.textContent = originalLabel;
   }
 }
 
 function showGenNote(msg) {
   genNote.hidden = false;
   genNote.textContent = msg;
+}
+
+function setWriterNote(msg, kind) {
+  writerNote.hidden = false;
+  writerNote.textContent = msg;
+  writerNote.className = "writer-note " + kind;
 }
 
 function renderStats(sections) {
@@ -1100,6 +1236,7 @@ function renderStats(sections) {
       { label: "Leads", value: whole(c.conversions), now: c.conversions, before: p && p.conversions, skip: gone(sec.stats, "leads") },
       { label: "Cost / Lead", value: c.cpl > 0 ? money(c.cpl) : "n/a", now: c.cpl, before: p && p.cpl, lowerIsBetter: true, skip: gone(sec.stats, "leads") },
       { label: "CTR", value: c.impressions > 0 && c.clicks > 0 ? pct1(c.ctr) : "n/a", now: c.ctr, before: p && p.ctr },
+      { label: "Cost / Click", value: c.cpc > 0 ? money(c.cpc) : "n/a", now: c.cpc, before: p && p.cpc, lowerIsBetter: true },
     ].filter((card) => !card.skip);
 
     html += '<div class="range-label">' + sec.label + " &middot; " + sec.stats.dateLabel + "</div>";
@@ -1124,13 +1261,39 @@ function renderStats(sections) {
   statsStrip.innerHTML = html;
 }
 
+/* Copies BOTH a rich version and a plain version onto the clipboard.
+   Gmail and Outlook take the rich one, so the bold headings survive.
+   Messages apps take the plain one and get clean text with no symbols. */
 copyBtn.addEventListener("click", async () => {
+  const html = outputText.innerHTML;
+  const plain = outputText.innerText;
+  let done = false;
+
   try {
-    await navigator.clipboard.writeText(outputText.value);
-  } catch (e) {
-    outputText.select();
-    document.execCommand("copy");
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([plain], { type: "text/plain" }),
+        }),
+      ]);
+      done = true;
+    }
+  } catch (e) { /* falls through to the simpler ways below */ }
+
+  if (!done) {
+    try { await navigator.clipboard.writeText(plain); done = true; } catch (e) {}
   }
+  if (!done) {
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(outputText);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    document.execCommand("copy");
+    sel.removeAllRanges();
+  }
+
   const original = copyBtn.textContent;
   copyBtn.textContent = "Copied!";
   setTimeout(() => (copyBtn.textContent = original), 1600);
@@ -1139,7 +1302,7 @@ copyBtn.addEventListener("click", async () => {
 outputText.addEventListener("input", updateCharCount);
 function updateCharCount() {
   charCount.hidden = false;
-  const len = outputText.value.length;
+  const len = outputText.innerText.trim().length;
   charCount.textContent = len.toLocaleString() + " characters" +
     (activeValue("outputGroup") === "sms"
       ? " (about " + Math.ceil(len / 160) + " SMS segment" + (len > 160 ? "s" : "") + ")"
