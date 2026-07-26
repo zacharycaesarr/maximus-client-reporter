@@ -42,14 +42,31 @@
     <div class="field">
       <label for="modelSelect">Which Gemini model writes the reports</label>
       <select id="modelSelect">
-        <option value="gemini-3.6-flash">Gemini 3.6 Flash (recommended, fast and free tier friendly)</option>
-        <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash (recommended, fast and free tier friendly)</option>
         <option value="gemini-flash-latest">Gemini Flash Latest (always points at Google's newest Flash)</option>
-        <option value="gemini-3-flash-preview">Gemini 3 Flash Preview</option>
-        <option value="gemini-2.0-flash">Gemini 2.0 Flash (oldest, most generous free limits)</option>
+        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (cheapest, most generous limits)</option>
+        <option value="gemini-2.0-flash">Gemini 2.0 Flash (older, very reliable)</option>
+        <option value="gemini-2.5-pro">Gemini 2.5 Pro (best writing, tighter free limits)</option>
       </select>
-      <p class="hint">If a model ever stops working, just pick another one from this list.</p>
+      <p class="hint">If a model ever stops working, just pick another one from this list and hit Generate again.</p>
     </div>
+
+    <!-- ===== YOUR OWN WRITING SAMPLES ===== -->
+    <details class="tone-box">
+      <summary>Teach it your writing style (optional but worth doing)</summary>
+      <p class="hint">
+        Paste in real emails or texts you have actually sent to clients, as many as you like.
+        The AI reads them and copies your rhythm and phrasing. This saves in your browser only,
+        so it never gets uploaded to GitHub. Leave it blank and it uses the samples already
+        built in from your McClure and DogGuard updates.
+      </p>
+      <textarea id="voiceSamples" rows="8" placeholder="Paste a real email or text you sent a client. Then another one below it. The more you add, the more it sounds like you."></textarea>
+      <div class="key-row" style="margin-top:10px">
+        <button class="small-btn primary" id="saveVoiceBtn">Save my samples</button>
+        <button class="small-btn" id="clearVoiceBtn">Clear them</button>
+      </div>
+      <p class="key-status warn" id="voiceStatus">Using the built in samples.</p>
+    </details>
   </section>
 
   <main class="layout">
@@ -59,62 +76,140 @@
 
       <!-- STEP 1 -->
       <div class="step">
-        <h2><span class="step-num">1</span> Upload your CSV report</h2>
-        <p class="hint">
-          Export the CSV straight from Google Ads or Meta Ads Manager. Not sure which report to pull?
-          The <strong>README</strong> in this project has the exact click-by-click steps for both platforms.
-          Nothing gets uploaded anywhere, your file is read privately inside your browser.
-        </p>
-        <label class="dropzone" id="dropzone" for="fileInput">
-          <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
-          <div class="dz-inner">
-            <div class="dz-icon">&#128196;</div>
-            <strong>Click to choose a CSV</strong>
-            <span>or drag and drop it here</span>
+        <h2><span class="step-num">1</span> Where are the numbers coming from?</h2>
+        <div class="toggle-group" id="sourceGroup">
+          <button class="toggle active" data-value="manual">Type the numbers</button>
+          <button class="toggle" data-value="csv">Upload a CSV</button>
+        </div>
+
+        <!-- ---- TYPE THEM IN ---- -->
+        <div class="source-panel" id="manualPanel">
+          <p class="hint">
+            Read these straight off your Ads Manager screen. You can type numbers exactly as they
+            appear, so <strong>1.97K</strong>, <strong>$41.98</strong> and <strong>3,132</strong> all work fine.
+            Leave a box empty if that number is not available and the report will simply not mention it.
+            Tick both platforms to get one report covering Google and Meta together.
+          </p>
+
+          <!-- GOOGLE -->
+          <div class="plat-block">
+            <label class="plat-head">
+              <input type="checkbox" id="incGoogle" checked>
+              <span>Google Ads</span>
+            </label>
+            <div class="plat-body">
+              <div class="field">
+                <label for="gLabel">What to call it in the report <span class="optional">(optional)</span></label>
+                <input type="text" id="gLabel" placeholder="Google Ads">
+              </div>
+              <div class="num-grid">
+                <div class="num-field"><label for="gSpend">Cost / spend</label><input type="text" inputmode="decimal" id="gSpend" placeholder="41.98"></div>
+                <div class="num-field"><label for="gClicks">Clicks</label><input type="text" inputmode="numeric" id="gClicks" placeholder="70"></div>
+                <div class="num-field"><label for="gImpr">Impressions</label><input type="text" inputmode="numeric" id="gImpr" placeholder="1.97K"></div>
+                <div class="num-field"><label for="gConv">Leads / conversions</label><input type="text" inputmode="numeric" id="gConv" placeholder="3"></div>
+              </div>
+              <details class="prev-box">
+                <summary>Add last period's numbers (optional, this is what unlocks the "up 33% vs last week" lines)</summary>
+                <div class="num-grid">
+                  <div class="num-field"><label for="gpSpend">Cost / spend</label><input type="text" inputmode="decimal" id="gpSpend" placeholder="22.68"></div>
+                  <div class="num-field"><label for="gpClicks">Clicks</label><input type="text" inputmode="numeric" id="gpClicks" placeholder="28"></div>
+                  <div class="num-field"><label for="gpImpr">Impressions</label><input type="text" inputmode="numeric" id="gpImpr" placeholder="882"></div>
+                  <div class="num-field"><label for="gpConv">Leads / conversions</label><input type="text" inputmode="numeric" id="gpConv" placeholder="0"></div>
+                </div>
+              </details>
+            </div>
           </div>
-        </label>
-        <div class="file-status" id="fileStatus" hidden></div>
+
+          <!-- META -->
+          <div class="plat-block">
+            <label class="plat-head">
+              <input type="checkbox" id="incMeta">
+              <span>Meta / Facebook Ads</span>
+            </label>
+            <div class="plat-body">
+              <div class="field">
+                <label for="mLabel">What to call it in the report <span class="optional">(optional)</span></label>
+                <input type="text" id="mLabel" placeholder="Meta Retargeting">
+              </div>
+              <div class="num-grid">
+                <div class="num-field"><label for="mSpend">Amount spent</label><input type="text" inputmode="decimal" id="mSpend" placeholder="35.49"></div>
+                <div class="num-field"><label for="mClicks">Link clicks</label><input type="text" inputmode="numeric" id="mClicks" placeholder="71"></div>
+                <div class="num-field"><label for="mImpr">Impressions</label><input type="text" inputmode="numeric" id="mImpr" placeholder="3132"></div>
+                <div class="num-field"><label for="mConv">Website leads / results</label><input type="text" inputmode="numeric" id="mConv" placeholder="0"></div>
+              </div>
+              <details class="prev-box">
+                <summary>Add last period's numbers (optional, this is what unlocks the "up 33% vs last week" lines)</summary>
+                <div class="num-grid">
+                  <div class="num-field"><label for="mpSpend">Amount spent</label><input type="text" inputmode="decimal" id="mpSpend" placeholder="39.60"></div>
+                  <div class="num-field"><label for="mpClicks">Link clicks</label><input type="text" inputmode="numeric" id="mpClicks" placeholder="64"></div>
+                  <div class="num-field"><label for="mpImpr">Impressions</label><input type="text" inputmode="numeric" id="mpImpr" placeholder="2870"></div>
+                  <div class="num-field"><label for="mpConv">Website leads / results</label><input type="text" inputmode="numeric" id="mpConv" placeholder="0"></div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---- UPLOAD A CSV ---- -->
+        <div class="source-panel" id="csvPanel" hidden>
+          <p class="hint">
+            Export the CSV straight from Google Ads or Meta Ads Manager, with the report
+            <strong>segmented by day</strong> so there is one row per date. The README has the exact
+            click by click steps. Nothing gets uploaded anywhere, your file is read privately inside your browser.
+          </p>
+          <label class="dropzone" id="dropzone" for="fileInput">
+            <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
+            <div class="dz-inner">
+              <div class="dz-icon">&#128196;</div>
+              <strong>Click to choose a CSV</strong>
+              <span>or drag and drop it here</span>
+            </div>
+          </label>
+          <div class="file-status" id="fileStatus" hidden></div>
+
+          <div class="step" style="margin-top:18px;margin-bottom:0">
+            <h2 style="font-size:.85rem">Which platform is this CSV from?</h2>
+            <div class="toggle-group" id="platformGroup">
+              <button class="toggle active" data-value="google">Google Ads</button>
+              <button class="toggle" data-value="meta">Meta / Facebook Ads</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- STEP 2 -->
       <div class="step">
-        <h2><span class="step-num">2</span> Which platform is this from?</h2>
-        <div class="toggle-group" id="platformGroup">
-          <button class="toggle active" data-value="google">Google Ads</button>
-          <button class="toggle" data-value="meta">Meta / Facebook Ads</button>
-        </div>
-      </div>
-
-      <!-- STEP 3 -->
-      <div class="step">
-        <h2><span class="step-num">3</span> Date range to analyze</h2>
+        <h2><span class="step-num">2</span> What period is this?</h2>
         <div class="toggle-group" id="rangeGroup">
           <button class="toggle active" data-value="7">Past 7 Days</button>
           <button class="toggle" data-value="14">Past 14 Days</button>
           <button class="toggle" data-value="30">Past Month</button>
         </div>
-        <p class="hint">
-          This counts back from the newest date inside your CSV, and automatically compares it against
-          the period right before it. That is what produces the honest "up 33% vs last week" lines.
-          So always export at least double the days you want to report on.
+        <p class="hint" id="rangeHint">
+          This just tells the report which period your numbers cover, so it says "this week"
+          or "this past month" correctly.
         </p>
       </div>
 
-      <!-- STEP 4 -->
+      <!-- STEP 3 -->
       <div class="step">
-        <h2><span class="step-num">4</span> What are you sending?</h2>
+        <h2><span class="step-num">3</span> What are you sending?</h2>
         <div class="toggle-group" id="outputGroup">
           <button class="toggle active" data-value="email">Email Report</button>
           <button class="toggle" data-value="sms">Text Message</button>
         </div>
       </div>
 
-      <!-- STEP 5 -->
+      <!-- STEP 4 -->
       <div class="step">
-        <h2><span class="step-num">5</span> Personalize it</h2>
+        <h2><span class="step-num">4</span> Personalize it</h2>
         <div class="field">
           <label for="clientName">Client's first name</label>
           <input type="text" id="clientName" placeholder="e.g. Katie">
+        </div>
+        <div class="field">
+          <label for="websiteChanges">Website changes this period <span class="optional">(optional, one per line)</span></label>
+          <textarea id="websiteChanges" rows="3" placeholder="Fixed the 404 on the other products page&#10;Made the sub-pages collapsible with + buttons&#10;Added the Roanoke location and fixed the Staunton number"></textarea>
         </div>
         <div class="field">
           <label for="nextSteps">What you're working on next <span class="optional">(optional, one per line)</span></label>
@@ -122,14 +217,14 @@
         </div>
         <div class="field">
           <label for="extraNotes">Anything else to mention <span class="optional">(optional)</span></label>
-          <textarea id="extraNotes" rows="2" placeholder="e.g. Fixed the mobile locations page, competitors raised bids this month, thank her for the Venmo"></textarea>
+          <textarea id="extraNotes" rows="2" placeholder="e.g. Halo and Invisible raised their bids this quarter, thank her for the Venmo, competitors hold 57% impression share and we hold 32%"></textarea>
         </div>
         <div class="field checkbox-field">
           <label><input type="checkbox" id="useEmojis" checked> Allow light emojis in text messages</label>
         </div>
       </div>
 
-      <button class="generate-btn" id="generateBtn" disabled>Generate My Report</button>
+      <button class="generate-btn" id="generateBtn">Generate My Report</button>
       <p class="gen-note" id="genNote" hidden></p>
     </section>
 
@@ -148,7 +243,7 @@
       <div class="output-body">
         <div class="placeholder" id="outputPlaceholder">
           <div class="ph-icon">&#10024;</div>
-          <p>Upload a CSV and hit <strong>Generate</strong>.<br>
+          <p>Type your numbers in and hit <strong>Generate</strong>.<br>
              Your report appears here, written in your voice, ready to edit and send.</p>
         </div>
         <textarea id="outputText" class="output-text" hidden spellcheck="false"></textarea>
@@ -159,16 +254,9 @@
   </main>
 
   <footer class="footer">
-    <p>Your CSV never leaves your computer. Only the finished numbers are sent to Google to write the report. &middot; maxmarket.live</p>
+    <p>Your numbers stay on your computer. Only the finished figures are sent to Google to write the report. &middot; maxmarket.live</p>
   </footer>
 
   <script src="app.js"></script>
-  <script>
-    /* tiny bit of glue for the settings drawer */
-    document.getElementById("settingsToggle").addEventListener("click", () => {
-      const d = document.getElementById("settingsDrawer");
-      d.hidden = !d.hidden;
-    });
-  </script>
 </body>
 </html>
