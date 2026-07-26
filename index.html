@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maximus Client Ads / SEO Reporter</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>&#128202;</text></svg>">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">M</div>
+      <div>
+        <h1>Maximus Client Reporter</h1>
+        <p class="tagline">Digital Growth &middot; Web &middot; Ads</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="writer-badge off" id="writerBadge">Backup writer</span>
+      <button class="small-btn" id="settingsToggle">Settings</button>
+    </div>
+  </header>
+
+  <!-- ===== SETTINGS DRAWER (hidden until you click Settings) ===== -->
+  <section class="settings-drawer" id="settingsDrawer" hidden>
+    <h2>AI Writing Setup</h2>
+    <p class="hint">
+      Paste your Google Gemini API key below. It is saved <strong>only inside this browser</strong>
+      and is never written into any file or uploaded to GitHub. Anyone else opening your live link
+      will need to enter their own key, so yours stays private. Get a free key at
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.
+    </p>
+    <div class="key-row">
+      <input type="password" id="apiKey" placeholder="Paste your Gemini API key here" autocomplete="off">
+      <button class="small-btn primary" id="saveKeyBtn">Save key</button>
+      <button class="small-btn" id="clearKeyBtn">Remove</button>
+    </div>
+    <p class="key-status warn" id="keyStatus">No key saved yet.</p>
+
+    <div class="field">
+      <label for="modelSelect">Which Gemini model writes the reports</label>
+      <select id="modelSelect">
+        <option value="gemini-3.6-flash">Gemini 3.6 Flash (recommended, fast and free tier friendly)</option>
+        <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
+        <option value="gemini-flash-latest">Gemini Flash Latest (always points at Google's newest Flash)</option>
+        <option value="gemini-3-flash-preview">Gemini 3 Flash Preview</option>
+        <option value="gemini-2.0-flash">Gemini 2.0 Flash (oldest, most generous free limits)</option>
+      </select>
+      <p class="hint">If a model ever stops working, just pick another one from this list.</p>
+    </div>
+  </section>
+
+  <main class="layout">
+
+    <!-- ============ LEFT SIDE: THE CONTROLS ============ -->
+    <section class="panel controls">
+
+      <!-- STEP 1 -->
+      <div class="step">
+        <h2><span class="step-num">1</span> Upload your CSV report</h2>
+        <p class="hint">
+          Export the CSV straight from Google Ads or Meta Ads Manager. Not sure which report to pull?
+          The <strong>README</strong> in this project has the exact click-by-click steps for both platforms.
+          Nothing gets uploaded anywhere, your file is read privately inside your browser.
+        </p>
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
+          <div class="dz-inner">
+            <div class="dz-icon">&#128196;</div>
+            <strong>Click to choose a CSV</strong>
+            <span>or drag and drop it here</span>
+          </div>
+        </label>
+        <div class="file-status" id="fileStatus" hidden></div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="step">
+        <h2><span class="step-num">2</span> Which platform is this from?</h2>
+        <div class="toggle-group" id="platformGroup">
+          <button class="toggle active" data-value="google">Google Ads</button>
+          <button class="toggle" data-value="meta">Meta / Facebook Ads</button>
+        </div>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="step">
+        <h2><span class="step-num">3</span> Date range to analyze</h2>
+        <div class="toggle-group" id="rangeGroup">
+          <button class="toggle active" data-value="7">Past 7 Days</button>
+          <button class="toggle" data-value="14">Past 14 Days</button>
+          <button class="toggle" data-value="30">Past Month</button>
+        </div>
+        <p class="hint">
+          This counts back from the newest date inside your CSV, and automatically compares it against
+          the period right before it. That is what produces the honest "up 33% vs last week" lines.
+          So always export at least double the days you want to report on.
+        </p>
+      </div>
+
+      <!-- STEP 4 -->
+      <div class="step">
+        <h2><span class="step-num">4</span> What are you sending?</h2>
+        <div class="toggle-group" id="outputGroup">
+          <button class="toggle active" data-value="email">Email Report</button>
+          <button class="toggle" data-value="sms">Text Message</button>
+        </div>
+      </div>
+
+      <!-- STEP 5 -->
+      <div class="step">
+        <h2><span class="step-num">5</span> Personalize it</h2>
+        <div class="field">
+          <label for="clientName">Client's first name</label>
+          <input type="text" id="clientName" placeholder="e.g. Katie">
+        </div>
+        <div class="field">
+          <label for="nextSteps">What you're working on next <span class="optional">(optional, one per line)</span></label>
+          <textarea id="nextSteps" rows="3" placeholder="Swapping in sharper headlines like 'Shenandoah Valley Land Experts'&#10;Running a negative keyword sweep to block irrelevant searches"></textarea>
+        </div>
+        <div class="field">
+          <label for="extraNotes">Anything else to mention <span class="optional">(optional)</span></label>
+          <textarea id="extraNotes" rows="2" placeholder="e.g. Fixed the mobile locations page, competitors raised bids this month, thank her for the Venmo"></textarea>
+        </div>
+        <div class="field checkbox-field">
+          <label><input type="checkbox" id="useEmojis" checked> Allow light emojis in text messages</label>
+        </div>
+      </div>
+
+      <button class="generate-btn" id="generateBtn" disabled>Generate My Report</button>
+      <p class="gen-note" id="genNote" hidden></p>
+    </section>
+
+    <!-- ============ RIGHT SIDE: THE RESULT ============ -->
+    <section class="panel output">
+      <div class="output-head">
+        <h2>Your report</h2>
+        <div class="output-actions">
+          <button class="small-btn" id="regenBtn" hidden title="Writes a completely fresh version using the same numbers">Write it again</button>
+          <button class="small-btn primary" id="copyBtn" hidden>Copy</button>
+        </div>
+      </div>
+
+      <div class="stats-strip" id="statsStrip" hidden></div>
+
+      <div class="output-body">
+        <div class="placeholder" id="outputPlaceholder">
+          <div class="ph-icon">&#10024;</div>
+          <p>Upload a CSV and hit <strong>Generate</strong>.<br>
+             Your report appears here, written in your voice, ready to edit and send.</p>
+        </div>
+        <textarea id="outputText" class="output-text" hidden spellcheck="false"></textarea>
+      </div>
+      <p class="char-count" id="charCount" hidden></p>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <p>Your CSV never leaves your computer. Only the finished numbers are sent to Google to write the report. &middot; maxmarket.live</p>
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    /* tiny bit of glue for the settings drawer */
+    document.getElementById("settingsToggle").addEventListener("click", () => {
+      const d = document.getElementById("settingsDrawer");
+      d.hidden = !d.hidden;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Never commit secrets. The Gemini API key lives only in your browser,
+# but this is here as a safety net in case a notes file is ever added.
+*.key
+.env
+.env.*
+secrets.json
+
+# Sample client CSVs, keep real client data off GitHub
+*.csv
+!sample-google-ads.csv
+!sample-meta-ads.csv
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
