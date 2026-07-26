@@ -348,6 +348,7 @@ function scrubDashes(text) {
     .replace(/^\s*[*#]+\s*/gm, "")            // strip stray markdown headers
     .replace(/\*\*/g, "")                     // strip bold markers
     .replace(/\n{3,}/g, "\n\n")
+    .replace(/\n\n(Zachary\.?)\s*$/i, "\n$1") // keep "Best," and "Zachary" together
     .trim();
 }
 
